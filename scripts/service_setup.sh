@@ -31,7 +31,7 @@ die() { log "ERROR: $*"; exit 1; }
 [[ $EUID -eq 0 ]] || die "Run as root (sudo)"
 touch "$LOG_FILE"; chmod 640 "$LOG_FILE"
 
-log " Installing Nginx "
+log "Installing Nginx"
 
 apt-get update -qq
 apt-get install -y nginx
@@ -54,7 +54,7 @@ echo ""
 echo "systemctl status nginx"
 systemctl status nginx --no-pager
 
-#  LVM Volume
+# LVM Volume
 
 log "Setting up LVM"
 
@@ -62,7 +62,7 @@ log "Setting up LVM"
 apt-get install -y lvm2
 log "lvm2 installed"
 
-# ── Auto-detect an unused disk ───────────────────────────────
+# Auto-detect an unused disk 
 # Finds a block device that is NOT already a PV and has no partitions
 if [[ -z "$DISK" ]]; then
     for dev in $(lsblk -dn -o NAME,TYPE | awk '$2=="disk"{print "/dev/"$1}'); do
@@ -76,25 +76,25 @@ fi
 [[ -n "$DISK" ]] || die "No unused disk found. Set DISK=/dev/sdX manually at top of script."
 log "Using disk: $DISK"
 
-# ── Create Physical Volume ────────────────────────────────────
+# Create Physical Volume
 if pvs "$DISK" &>/dev/null; then
-    log "PV on $DISK already exists — skipping pvcreate"
+    log "PV on $DISK already exists - skipping pvcreate"
 else
     pvcreate "$DISK"
     log "Created PV on $DISK"
 fi
 
-# ── Create Volume Group ───────────────────────────────────────
+# Create Volume Group
 if vgs "$VG_NAME" &>/dev/null; then
-    log "VG '$VG_NAME' already exists — skipping vgcreate"
+    log "VG '$VG_NAME' already exists - skipping vgcreate"
 else
     vgcreate "$VG_NAME" "$DISK"
     log "Created VG '$VG_NAME'"
 fi
 
-# ── Create Logical Volume ─────────────────────────────────────
+# Create Logical Volume
 if lvs "$VG_NAME/$LV_NAME" &>/dev/null; then
-    log "LV '$LV_NAME' already exists — skipping lvcreate"
+    log "LV '$LV_NAME' already exists - skipping lvcreate"
 else
     lvcreate -L "$LV_SIZE" -n "$LV_NAME" "$VG_NAME"
     log "Created LV '$LV_NAME' ($LV_SIZE) in '$VG_NAME'"
@@ -102,15 +102,15 @@ fi
 
 LV_PATH="/dev/$VG_NAME/$LV_NAME"
 
-# ── Format as ext4 ───────────────────────────────────────────
+# Format as ext4
 if ! blkid "$LV_PATH" | grep -q ext4; then
     mkfs.ext4 "$LV_PATH"
     log "Formatted $LV_PATH as ext4"
 else
-    log "LV already formatted as ext4 — skipping mkfs"
+    log "LV already formatted as ext4 - skipping mkfs"
 fi
 
-# ── Mount at /srv/portfolio/data ──────────────────────────────
+# Mount at /srv/portfolio/data 
 mkdir -p "$MOUNT_POINT"
 
 if mountpoint -q "$MOUNT_POINT"; then
@@ -120,7 +120,7 @@ else
     log "Mounted $LV_PATH at $MOUNT_POINT (noexec,nosuid)"
 fi
 
-# ── Add to /etc/fstab (idempotent) ───────────────────────────
+# Add to /etc/fstab (idempotent)
 FSTAB_ENTRY="$LV_PATH   $MOUNT_POINT   ext4   defaults,noexec,nosuid   0 2"
 if grep -q "$LV_PATH" /etc/fstab; then
     log "fstab entry already exists - skipping"
@@ -132,17 +132,15 @@ else
 fi
 
 echo ""
-echo "─── lsblk ───"
+echo "lsblk"
 lsblk
 echo ""
-echo "─── df -h $MOUNT_POINT ───"
+echo "df -h $MOUNT_POINT"
 df -h "$MOUNT_POINT"
 
-# ─────────────────────────────────────────────
-#  Custom Web Page & Nginx Config
-# ─────────────────────────────────────────────
+# Custom Web Page & Nginx Config
 
-log "─── Creating Nginx config ───"
+log "Creating Nginx config"
 
 mkdir -p "$PORTFOLIO_DIR"
 cp ./website/index.html "$PORTFOLIO_DIR/"
@@ -170,11 +168,4 @@ log "Nginx reloaded"
 
 echo ""
 echo "─── curl -s localhost | head -10 ───"
-curl -s localhost | head -10
-
-log "─────────────────────────────────────────────"
-log "Setup complete. Summary:"
-log "  Nginx:   active on port 80"
-log "  LVM:     $LV_PATH -> $MOUNT_POINT"
-log "  Web root: $PORTFOLIO_DIR"
-log "─────────────────────────────────────────────"
+curl -s localhost
